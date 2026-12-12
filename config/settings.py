@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
+from django.contrib.messages import constants as messages  # nuevo
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -40,6 +42,8 @@ INSTALLED_APPS = [
     # Paquetes de terceros
     'crispy_forms',  # nuevo
     'crispy_bootstrap5',  # nuevo
+    'allauth',  # nuevo
+    'allauth.account',  # nuevo
     # Apps locales
     'cuentas',  # nuevo
     'paginas',  # nuevo
@@ -53,6 +57,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'allauth.account.middleware.AccountMiddleware',  # nuevo
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -141,3 +146,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"  # nuevo
 # Formularios con Bootstrap
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo
 CRISPY_TEMPLATE_PACK = "bootstrap5"  # nuevo
+
+# django-allauth
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_SESSION_REMEMBER = True
+
+# Mensajes con las clases de alerta de Bootstrap
+MESSAGE_TAGS = {messages.ERROR: "danger"}
