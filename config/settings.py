@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.google',  # nuevo
     # Apps locales
     'cuentas',  # nuevo
+    'libros',  # nuevo
     'paginas',  # nuevo
 ]
 
@@ -200,3 +201,5 @@ DEFAULT_FROM_EMAIL = env.str(
     "DEFAULT_FROM_EMAIL", default="Librería <no-responder@localhost>"
 )
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+LOGIN_URL = "account_login"  # nuevo
