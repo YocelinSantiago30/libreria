@@ -13,6 +13,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 
 from django.contrib.messages import constants as messages  # nuevo
+from environs import Env  # nuevo
+
+env = Env()  # nuevo
+env.read_env()  # nuevo
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,12 +26,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-y^rt3#5)ek=f&5=13r_e+ko#431#0xqrbevlt8%^&*rrknngja'
+SECRET_KEY = env.str("SECRET_KEY")  # nuevo
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool("DEBUG", default=False)  # nuevo
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])  # nuevo
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])  # nuevo
 
 
 # Application definition
@@ -88,16 +93,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",  # nuevo
-        "NAME": "postgres",  # nuevo
-        "USER": "postgres",  # nuevo
-        "PASSWORD": "postgres",  # nuevo
-        "HOST": "db",  # nuevo
-        "PORT": 5432,  # nuevo
-    }
-}
+DATABASES = {"default": env.dj_db_url("DATABASE_URL")}  # nuevo
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -164,3 +160,22 @@ ACCOUNT_SESSION_REMEMBER = True
 
 # Mensajes con las clases de alerta de Bootstrap
 MESSAGE_TAGS = {messages.ERROR: "danger"}
+
+
+def llaves_sociales(prefijo):
+    """Llaves de un proveedor leídas del entorno; lista vacía si no están."""
+    client_id = env.str(f"{prefijo}_CLIENT_ID", default="")
+    if not client_id:
+        return []
+    return [{"client_id": client_id, "secret": env.str(f"{prefijo}_SECRET")}]
+
+
+SOCIALACCOUNT_PROVIDERS = {
+    "discord": {"APPS": llaves_sociales("DISCORD")},
+    "github": {"APPS": llaves_sociales("GITHUB")},
+    "gitlab": {"APPS": llaves_sociales("GITLAB")},
+    "google": {
+        "APPS": llaves_sociales("GOOGLE"),
+        "AUTH_PARAMS": {"prompt": "select_account"},
+    },
+}
