@@ -15,6 +15,7 @@ class PruebasUsuarioPersonalizado(TestCase):
         self.assertTrue(usuario.is_active)
         self.assertFalse(usuario.is_staff)
         self.assertFalse(usuario.is_superuser)
+        self.assertIsNone(usuario.fecha_nacimiento)
 
     def test_crear_superusuario(self):
         User = get_user_model()
