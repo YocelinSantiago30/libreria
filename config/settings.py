@@ -144,6 +144,8 @@ LOGOUT_REDIRECT_URL = "inicio"  # nuevo
 
 STATICFILES_DIRS = [BASE_DIR / "static"]  # nuevo
 STATIC_ROOT = BASE_DIR / "staticfiles"  # nuevo
+MEDIA_URL = "media/"  # nuevo
+MEDIA_ROOT = BASE_DIR / "media"  # nuevo
 
 # Formularios con Bootstrap
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo

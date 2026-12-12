@@ -1,8 +1,15 @@
+import io
+import os
+import shutil
+import tempfile
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
+from PIL import Image
 
 from .models import Libro, Resena
 
@@ -133,3 +140,71 @@ class PruebasEditarResena(TestCase):
         self.assertEqual(respuesta.status_code, 403)
         self.resena.refresh_from_db()
         self.assertEqual(self.resena.comentario, "Regular.")
+
+
+
+MEDIA_DE_PRUEBA = tempfile.mkdtemp()
+
+
+def imagen_de_prueba(nombre="portada.jpg"):
+    archivo = io.BytesIO()
+    Image.new("RGB", (40, 60), "brown").save(archivo, "JPEG")
+    return SimpleUploadedFile(nombre, archivo.getvalue(), content_type="image/jpeg")
+
+
+@override_settings(MEDIA_ROOT=MEDIA_DE_PRUEBA)
+class PruebasPortadas(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.empleada = Usuario.objects.create_user(
+            username="empleada", email="empleada@ejemplo.mx", password="Clave-segura-2026",
+            is_staff=True,
+        )
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.url = reverse("nuevo_libro")
+        cls.datos = {"titulo": "Balún Canán", "autor": "Rosario Castellanos", "precio": "199.00"}
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_DE_PRUEBA, ignore_errors=True)
+
+    def test_sin_permiso_no_agrega_libros(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.get(self.url)
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_agregar_libro_con_portada(self):
+        self.client.force_login(self.empleada)
+        respuesta = self.client.post(self.url, {**self.datos, "portada": imagen_de_prueba()})
+        libro = Libro.objects.get(titulo="Balún Canán")
+        self.assertRedirects(respuesta, libro.get_absolute_url())
+        self.assertTrue(libro.portada.name.startswith("portadas/"))
+        respuesta = self.client.get(libro.get_absolute_url())
+        self.assertContains(respuesta, libro.portada.url)
+
+    def test_rechaza_archivo_que_no_es_imagen(self):
+        self.client.force_login(self.empleada)
+        falsa = SimpleUploadedFile("falsa.jpg", b"esto no es una imagen", content_type="image/jpeg")
+        respuesta = self.client.post(self.url, {**self.datos, "portada": falsa})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Libro.objects.exists())
+
+    def test_rechaza_portada_muy_grande(self):
+        self.client.force_login(self.empleada)
+        archivo = io.BytesIO()
+        ruido = Image.frombytes("RGB", (1000, 1000), os.urandom(1000 * 1000 * 3))
+        ruido.save(archivo, "PNG")
+        grande = SimpleUploadedFile("grande.png", archivo.getvalue(), content_type="image/png")
+        respuesta = self.client.post(self.url, {**self.datos, "portada": grande})
+        self.assertContains(respuesta, "La portada no puede pesar más de 2 MB.")
+
+    def test_libro_sin_portada_muestra_imagen_generica(self):
+        libro = Libro.objects.create(titulo="Los de abajo", autor="Mariano Azuela", precio="179.00")
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, "img/sin-portada.svg")
+        respuesta = self.client.get(libro.get_absolute_url())
+        self.assertContains(respuesta, "img/sin-portada.svg")

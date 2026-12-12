@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <rect width="400" height="600" fill="#e9dfd0"/>
+  <rect x="20" y="20" width="360" height="560" fill="none" stroke="#c2671f" stroke-width="6"/>
+  <path d="M110 250 Q155 230 200 250 L200 370 Q155 350 110 370 Z" fill="#c2671f"/>
+  <path d="M290 250 Q245 230 200 250 L200 370 Q245 350 290 370 Z" fill="#7a3e12"/>
+  <text x="200" y="440" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" fill="#7a3e12">Sin portada</text>
+</svg>
