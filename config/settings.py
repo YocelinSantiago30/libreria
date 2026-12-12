@@ -44,6 +44,11 @@ INSTALLED_APPS = [
     'crispy_bootstrap5',  # nuevo
     'allauth',  # nuevo
     'allauth.account',  # nuevo
+    'allauth.socialaccount',  # nuevo
+    'allauth.socialaccount.providers.discord',  # nuevo
+    'allauth.socialaccount.providers.github',  # nuevo
+    'allauth.socialaccount.providers.gitlab',  # nuevo
+    'allauth.socialaccount.providers.google',  # nuevo
     # Apps locales
     'cuentas',  # nuevo
     'paginas',  # nuevo
