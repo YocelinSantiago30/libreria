@@ -1,0 +1,20 @@
+{% extends "_base.html" %}
+
+{% block titulo %}Eliminar libro{% endblock titulo %}
+
+{% block contenido %}
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <h1 class="h3 mb-3">Eliminar libro</h1>
+      <p>¿Seguro que quieres eliminar <strong>{{ libro.titulo }}</strong>?</p>
+      <p class="text-body-secondary">
+        También se eliminarán sus {{ libro.resenas.count }} reseña{{ libro.resenas.count|pluralize }}.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Sí, eliminar</button>
+        <a href="{{ libro.get_absolute_url }}" class="btn btn-outline-secondary">Cancelar</a>
+      </form>
+    </div>
+  </div>
+{% endblock contenido %}

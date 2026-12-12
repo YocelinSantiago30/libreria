@@ -4,6 +4,8 @@ import shutil
 import tempfile
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -159,11 +161,13 @@ class PruebasPortadas(TestCase):
         Usuario = get_user_model()
         cls.empleada = Usuario.objects.create_user(
             username="empleada", email="empleada@ejemplo.mx", password="Clave-segura-2026",
-            is_staff=True,
         )
         cls.lector = Usuario.objects.create_user(
             username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
         )
+        catalogo = Group.objects.create(name="Catálogo")
+        catalogo.permissions.add(Permission.objects.get(codename="add_libro"))
+        cls.empleada.groups.add(catalogo)
         cls.url = reverse("nuevo_libro")
         cls.datos = {"titulo": "Balún Canán", "autor": "Rosario Castellanos", "precio": "199.00"}
 
@@ -208,3 +212,144 @@ class PruebasPortadas(TestCase):
         self.assertContains(respuesta, "img/sin-portada.svg")
         respuesta = self.client.get(libro.get_absolute_url())
         self.assertContains(respuesta, "img/sin-portada.svg")
+
+
+
+class PruebasPermisos(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.autora = Usuario.objects.create_user(
+            username="autora", email="autora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.otro = Usuario.objects.create_user(
+            username="otro", email="otro@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.moderadora = Usuario.objects.create_user(
+            username="moderadora", email="moderadora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.moderadora.user_permissions.add(
+            Permission.objects.get(codename="moderar_resenas")
+        )
+        cls.libro = Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        cls.resena = Resena.objects.create(
+            libro=cls.libro, autor=cls.autora, calificacion=4, comentario="Breve y extraña."
+        )
+        cls.url = reverse("eliminar_resena", args=[cls.resena.pk])
+        cls.url_editar = reverse("editar_resena", args=[cls.resena.pk])
+
+    def test_anonimo_va_al_login(self):
+        respuesta = self.client.get(reverse("nuevo_libro"))
+        url_login = f"{reverse('account_login')}?{urlencode({'next': reverse('nuevo_libro')})}"
+        self.assertRedirects(respuesta, url_login)
+
+    def test_permiso_propio(self):
+        self.assertTrue(self.moderadora.has_perm("libros.moderar_resenas"))
+        self.assertFalse(self.otro.has_perm("libros.moderar_resenas"))
+
+    def test_otro_lector_no_ve_ni_puede_eliminar(self):
+        self.client.force_login(self.otro)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertNotContains(respuesta, self.url)
+        self.assertNotContains(respuesta, self.url_editar)
+        respuesta = self.client.post(self.url)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertTemplateUsed(respuesta, "403.html")
+        self.assertTrue(Resena.objects.exists())
+
+    def test_la_autora_elimina_su_resena(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, self.url)
+        self.assertContains(respuesta, self.url_editar)
+        respuesta = self.client.post(self.url, follow=True)
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.assertContains(respuesta, "Se eliminó la reseña.")
+        self.assertFalse(Resena.objects.exists())
+
+    def test_la_moderadora_elimina_cualquier_resena(self):
+        self.client.force_login(self.moderadora)
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, "Breve y extraña.")
+        self.client.post(self.url)
+        self.assertFalse(Resena.objects.exists())
+
+    def test_la_moderadora_no_puede_editar(self):
+        self.client.force_login(self.moderadora)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, self.url)
+        self.assertNotContains(respuesta, self.url_editar)
+        respuesta = self.client.post(
+            self.url_editar, {"calificacion": "1", "comentario": "Editado por la moderadora."}
+        )
+        self.assertEqual(respuesta.status_code, 403)
+        self.resena.refresh_from_db()
+        self.assertEqual(self.resena.comentario, "Breve y extraña.")
+
+
+class PruebasEditarEliminarLibros(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.editora = Usuario.objects.create_user(
+            username="editora", email="editora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.editora.user_permissions.add(Permission.objects.get(codename="change_libro"))
+        cls.gerente = Usuario.objects.create_user(
+            username="gerente", email="gerente@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.gerente.user_permissions.add(Permission.objects.get(codename="delete_libro"))
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.libro = Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        Resena.objects.create(
+            libro=cls.libro, autor=cls.lector, calificacion=5, comentario="Excelente."
+        )
+        cls.url_editar = reverse("editar_libro", args=[cls.libro.pk])
+        cls.url_eliminar = reverse("eliminar_libro", args=[cls.libro.pk])
+
+    def test_editar_libro_con_permiso(self):
+        self.client.force_login(self.editora)
+        respuesta = self.client.post(
+            self.url_editar, {"titulo": "Aura", "autor": "Carlos Fuentes", "precio": "169.00"}
+        )
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.libro.refresh_from_db()
+        self.assertEqual(str(self.libro.precio), "169.00")
+
+    def test_editar_libro_sin_permiso(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertNotContains(respuesta, self.url_editar)
+        respuesta = self.client.get(self.url_editar)
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_eliminar_libro_con_permiso_borra_sus_resenas(self):
+        self.client.force_login(self.gerente)
+        respuesta = self.client.post(self.url_eliminar)
+        self.assertRedirects(respuesta, reverse("lista_libros"))
+        self.assertFalse(Libro.objects.exists())
+        self.assertFalse(Resena.objects.exists())
+
+    def test_eliminar_libro_sin_permiso(self):
+        self.client.force_login(self.editora)
+        respuesta = self.client.post(self.url_eliminar)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertTrue(Libro.objects.exists())
+
+
+class PruebasComandoCrearGrupos(TestCase):
+    def test_crear_grupos_dos_veces(self):
+        call_command("crear_grupos", stdout=io.StringIO())
+        salida = io.StringIO()
+        call_command("crear_grupos", stdout=salida)
+        self.assertIn("ya existía", salida.getvalue())
+        catalogo = Group.objects.get(name="Catálogo")
+        codenames = set(catalogo.permissions.values_list("codename", flat=True))
+        self.assertEqual(codenames, {"add_libro", "change_libro", "view_libro"})
+        self.assertTrue(
+            Group.objects.get(name="Moderación").permissions.filter(
+                codename="moderar_resenas"
+            ).exists()
+        )
