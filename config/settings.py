@@ -225,3 +225,17 @@ CACHES = {"default": env.dj_cache_url("CACHE_URL", default="locmem://")}  # nuev
 
 if TESTING:  # nuevo
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+# Avisos de errores
+EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
+ADMINS = [("Administración", correo) for correo in env.list("ADMINS", default=[])]  # nuevo
+
+# HTTPS detrás de Nginx
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # nuevo
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)  # nuevo
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)  # nuevo
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)  # nuevo
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)  # nuevo
+
+# Admin en una ruta propia
+ADMIN_URL = env.str("ADMIN_URL", default="admin/")  # nuevo

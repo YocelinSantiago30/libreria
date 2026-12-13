@@ -84,6 +84,7 @@ class PruebasRegistro(TestCase):
 
 class PruebasIngreso(TestCase):
     def setUp(self):
+        cache.clear()
         usuario = get_user_model().objects.create_user(
             username="ana",
             email="ana@ejemplo.mx",
@@ -239,3 +240,25 @@ class PruebasCorreo(TestCase):
         self.assertRedirects(respuesta, reverse("account_reset_password_done"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "[Librería] Cuenta desconocida")
+
+
+
+class PruebasLimiteIntentos(TestCase):
+    def setUp(self):
+        cache.clear()
+        usuario = get_user_model().objects.create_user(
+            username="ana", email="ana@ejemplo.mx", password="Clave-segura-2026"
+        )
+        EmailAddress.objects.create(
+            user=usuario, email=usuario.email, verified=True, primary=True
+        )
+
+    def test_bloqueo_tras_cinco_intentos_fallidos(self):
+        url = reverse("account_login")
+        for _ in range(5):
+            self.client.post(url, {"login": "ana@ejemplo.mx", "password": "otra-clave"})
+        respuesta = self.client.post(
+            url, {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"}
+        )
+        self.assertContains(respuesta, "Demasiados intentos fallidos")
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)

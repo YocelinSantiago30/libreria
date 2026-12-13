@@ -153,3 +153,37 @@ class PruebasOrdenes(TestCase):
         respuesta = self.client.get(self.libro.get_absolute_url())
         self.assertNotContains(respuesta, "Ya lo compraste")
         self.assertContains(respuesta, self.url)
+
+
+
+class PruebasRevisionVistas(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.duena = Usuario.objects.create_user(
+            username="duena", email="duena@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.otro = Usuario.objects.create_user(
+            username="otro", email="otro@ejemplo.mx", password="Clave-segura-2026"
+        )
+        libro = Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        Orden.objects.create(
+            comprador=cls.duena, libro=libro, precio="159.00",
+            sesion_stripe="cs_test_ajena", estado=Orden.Estado.PAGADA,
+        )
+
+    def test_mis_compras_requiere_sesion(self):
+        respuesta = self.client.get(reverse("mis_ordenes"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse("account_login"), respuesta["Location"])
+
+    def test_exito_requiere_sesion(self):
+        respuesta = self.client.get(reverse("orden_exito"), {"session_id": "cs_test_ajena"})
+        self.assertEqual(respuesta.status_code, 302)
+
+    def test_exito_no_muestra_la_orden_de_otro_usuario(self):
+        self.client.force_login(self.otro)
+        respuesta = self.client.get(reverse("orden_exito"), {"session_id": "cs_test_ajena"})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "159.00")
