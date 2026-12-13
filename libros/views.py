@@ -1,9 +1,12 @@
+from decimal import Decimal, InvalidOperation
+
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -119,3 +122,45 @@ class VistaEliminarResena(
 
     def get_success_url(self):
         return self.object.libro.get_absolute_url()
+
+
+class VistaBusqueda(ListView):
+    context_object_name = "libros"
+    template_name = "libros/busqueda.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        self.consulta = self.request.GET.get("q", "").strip()
+        self.precio_maximo = self.leer_precio_maximo()
+        if not self.consulta and self.precio_maximo is None:
+            return Libro.objects.none()
+        libros = Libro.objects.all()
+        if self.consulta:
+            libros = libros.filter(
+                Q(titulo__unaccent__icontains=self.consulta)
+                | Q(autor__unaccent__icontains=self.consulta)
+            )
+        if self.precio_maximo is not None:
+            libros = libros.filter(precio__lte=self.precio_maximo)
+        return libros
+
+    def leer_precio_maximo(self):
+        texto = self.request.GET.get("max", "").strip()
+        if not texto:
+            return None
+        try:
+            valor = Decimal(texto)
+        except InvalidOperation:
+            return None
+        if not valor.is_finite() or valor < 0:
+            return None
+        return valor
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["consulta"] = self.consulta
+        context["precio_maximo"] = self.precio_maximo
+        parametros = self.request.GET.copy()
+        parametros.pop("page", None)
+        context["parametros"] = parametros.urlencode()
+        return context
