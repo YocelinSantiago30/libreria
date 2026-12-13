@@ -19,12 +19,12 @@
       {% if ya_compro %}
         <p class="text-success fw-semibold mb-2">Ya lo compraste</p>
       {% elif user.is_authenticated %}
-        <form method="post" action="{% url "comprar_libro" libro.pk %}" class="mb-2">
+        <form method="post" action="{% url 'comprar_libro' libro.pk %}" class="mb-2">
           {% csrf_token %}
           <button type="submit" class="btn btn-success">Comprar</button>
         </form>
       {% else %}
-        <p><a href="{% url "account_login" %}?next={{ request.path }}">Inicia sesión</a> para comprar.</p>
+        <p><a href="{% url 'account_login' %}?next={{ request.path }}">Inicia sesión</a> para comprar.</p>
       {% endif %}
       {% if perms.libros.change_libro %}
         <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-sm btn-outline-primary">Editar libro</a>
@@ -36,14 +36,12 @@
   </div>
 
   <h2 class="h4 mt-5">Reseñas</h2>
-  {% with promedio=libro.calificacion_promedio %}
-    {% if promedio %}
-      <p>Calificación promedio: <strong>{{ promedio|floatformat:1 }}</strong> de 5
-         ({{ libro.resenas.count }} reseña{{ libro.resenas.count|pluralize }})</p>
-    {% endif %}
-  {% endwith %}
+  {% if estadisticas.total %}
+    <p>Calificación promedio: <strong>{{ estadisticas.promedio|floatformat:1 }}</strong> de 5
+       ({{ estadisticas.total }} reseña{{ estadisticas.total|pluralize }})</p>
+  {% endif %}
 
-  {% for resena in libro.resenas.all %}
+  {% for resena in resenas %}
     <div class="card mb-3">
       <div class="card-body">
         <p class="mb-1 text-warning">{{ resena.get_calificacion_display }}</p>

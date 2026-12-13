@@ -3,7 +3,7 @@
    class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
   <span class="d-flex align-items-center gap-3">
     {% if libro.portada %}
-      <img src="{{ libro.portada.url }}" alt="" width="40" height="60" class="rounded" style="object-fit: cover;">
+      <img src="{{ libro.portada.url }}" alt="" width="40" height="60" class="rounded" style="object-fit: cover;" loading="lazy">
     {% else %}
       <img src="{% static 'img/sin-portada.svg' %}" alt="" width="40" height="60" class="rounded">
     {% endif %}
@@ -12,5 +12,10 @@
       <small class="text-body-secondary">{{ libro.autor }}</small>
     </span>
   </span>
-  <span>${{ libro.precio }}</span>
+  <span class="text-nowrap">
+    {% if libro.promedio %}
+      <small class="text-warning me-2">★ {{ libro.promedio|floatformat:1 }}</small>
+    {% endif %}
+    ${{ libro.precio }}
+  </span>
 </a>

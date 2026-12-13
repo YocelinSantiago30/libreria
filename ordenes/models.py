@@ -18,7 +18,7 @@ class Orden(models.Model):
     libro = models.ForeignKey(Libro, on_delete=models.PROTECT, related_name="ordenes")
     precio = models.DecimalField(max_digits=6, decimal_places=2)
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
-    sesion_stripe = models.CharField("sesión de Stripe", max_length=255, blank=True)
+    sesion_stripe = models.CharField("sesión de Stripe", max_length=255, blank=True, db_index=True)
     creada = models.DateTimeField(auto_now_add=True)
     fecha_pago = models.DateTimeField("fecha de pago", null=True, blank=True)
 
@@ -26,6 +26,11 @@ class Orden(models.Model):
         ordering = ["-creada"]
         verbose_name = "orden"
         verbose_name_plural = "órdenes"
+        indexes = [
+            models.Index(
+                fields=["comprador", "-creada"], name="orden_comprador_creada_idx"
+            )
+        ]
 
     def __str__(self):
         return f"{self.libro} · {self.comprador}"

@@ -5,17 +5,20 @@ services:
     volumes:
       - .:/code:Z
     ports:
-      - ${PUERTO:-8000}:8000
+      - 127.0.0.1:${PUERTO:-8000}:8000
     env_file: .env
     depends_on:
       - db
+      - redis
   stripe:
-    image: stripe/stripe-cli:v1.53.1
+    image: stripe/stripe-cli:latest
     command: listen --events checkout.session.completed --forward-to web:8000/ordenes/webhook/
     environment:
       - STRIPE_API_KEY=${STRIPE_SECRET_KEY}
     depends_on:
       - web
+  redis:
+    image: redis:8
   db:
     image: postgres:18
     volumes:

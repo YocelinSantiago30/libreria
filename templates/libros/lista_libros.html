@@ -1,4 +1,5 @@
 {% extends "_base.html" %}
+{% load cache %}
 
 {% block titulo %}Libros{% endblock titulo %}
 
@@ -9,11 +10,13 @@
       <a href="{% url 'nuevo_libro' %}" class="btn btn-primary">Agregar libro</a>
     {% endif %}
   </div>
-  <div class="list-group">
-    {% for libro in libros %}
-      {% include "libros/_libro.html" %}
-    {% empty %}
-      <p>Todavía no hay libros.</p>
-    {% endfor %}
-  </div>
+  {% cache 3600 lista_libros %}
+    <div class="list-group">
+      {% for libro in libros %}
+        {% include "libros/_libro.html" %}
+      {% empty %}
+        <p>Todavía no hay libros.</p>
+      {% endfor %}
+    </div>
+  {% endcache %}
 {% endblock contenido %}

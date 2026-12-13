@@ -6,7 +6,9 @@ from django.contrib.auth.mixins import (
     UserPassesTestMixin,
 )
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Q
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -21,10 +23,38 @@ from .forms import FormularioResena
 from .models import Libro, Resena
 
 
+def libros_con_promedio():
+    return Libro.objects.order_by("titulo").annotate(
+        promedio=Avg("resenas__calificacion")
+    )
+
+
+def datos_de_resenas(libro):
+    return {
+        "resenas": libro.resenas.select_related("autor"),
+        "estadisticas": libro.resenas.aggregate(
+            promedio=Avg("calificacion"), total=Count("id")
+        ),
+    }
+
+
+def limpiar_cache_lista():
+    cache.delete(make_template_fragment_key("lista_libros"))
+
+
+class LimpiaCacheListaMixin:
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        limpiar_cache_lista()
+        return respuesta
+
+
 class VistaListaLibros(ListView):
-    model = Libro
     context_object_name = "libros"
     template_name = "libros/lista_libros.html"
+
+    def get_queryset(self):
+        return libros_con_promedio()
 
 
 class VistaDetalleLibro(DetailView):
@@ -34,28 +64,30 @@ class VistaDetalleLibro(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        usuario = self.request.user
         context["ya_reseno"] = (
-            self.request.user.is_authenticated
-            and self.object.resenas.filter(autor=self.request.user).exists()
+            usuario.is_authenticated
+            and self.object.resenas.filter(autor=usuario).exists()
+        )
+        context["ya_compro"] = (
+            usuario.is_authenticated
+            and self.object.ordenes.filter(comprador=usuario, estado="pagada").exists()
         )
         context["form"] = FormularioResena()
-        context["ya_compro"] = (
-            self.request.user.is_authenticated
-            and self.object.ordenes.filter(
-                comprador=self.request.user, estado="pagada"
-            ).exists()
-        )
+        context.update(datos_de_resenas(self.object))
         return context
 
 
-class VistaNuevoLibro(PermissionRequiredMixin, CreateView):
+class VistaNuevoLibro(PermissionRequiredMixin, LimpiaCacheListaMixin, CreateView):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada"]
     template_name = "libros/nuevo_libro.html"
     permission_required = "libros.add_libro"
 
 
-class VistaEditarLibro(PermissionRequiredMixin, SuccessMessageMixin, UpdateView):
+class VistaEditarLibro(
+    PermissionRequiredMixin, SuccessMessageMixin, LimpiaCacheListaMixin, UpdateView
+):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada"]
     template_name = "libros/editar_libro.html"
@@ -63,7 +95,9 @@ class VistaEditarLibro(PermissionRequiredMixin, SuccessMessageMixin, UpdateView)
     success_message = "Se actualizó el libro."
 
 
-class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteView):
+class VistaEliminarLibro(
+    PermissionRequiredMixin, SuccessMessageMixin, LimpiaCacheListaMixin, DeleteView
+):
     model = Libro
     template_name = "libros/eliminar_libro.html"
     permission_required = "libros.delete_libro"
@@ -71,7 +105,7 @@ class VistaEliminarLibro(PermissionRequiredMixin, SuccessMessageMixin, DeleteVie
     success_message = "Se eliminó el libro."
 
 
-class VistaNuevaResena(LoginRequiredMixin, CreateView):
+class VistaNuevaResena(LoginRequiredMixin, LimpiaCacheListaMixin, CreateView):
     model = Resena
     form_class = FormularioResena
     template_name = "libros/detalle_libro.html"
@@ -84,6 +118,7 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["libro"] = self.libro
+        context.update(datos_de_resenas(self.libro))
         return context
 
     def form_valid(self, form):
@@ -96,7 +131,11 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
 
 
 class VistaEditarResena(
-    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, UpdateView
+    LoginRequiredMixin,
+    UserPassesTestMixin,
+    SuccessMessageMixin,
+    LimpiaCacheListaMixin,
+    UpdateView,
 ):
     model = Resena
     form_class = FormularioResena
@@ -108,7 +147,11 @@ class VistaEditarResena(
 
 
 class VistaEliminarResena(
-    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView
+    LoginRequiredMixin,
+    UserPassesTestMixin,
+    SuccessMessageMixin,
+    LimpiaCacheListaMixin,
+    DeleteView,
 ):
     model = Resena
     template_name = "libros/eliminar_resena.html"
@@ -134,7 +177,7 @@ class VistaBusqueda(ListView):
         self.precio_maximo = self.leer_precio_maximo()
         if not self.consulta and self.precio_maximo is None:
             return Libro.objects.none()
-        libros = Libro.objects.all()
+        libros = libros_con_promedio()
         if self.consulta:
             libros = libros.filter(
                 Q(titulo__unaccent__icontains=self.consulta)

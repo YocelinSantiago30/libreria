@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import sys
 from pathlib import Path
 
 from django.contrib.messages import constants as messages  # nuevo
@@ -211,3 +212,16 @@ LOGIN_URL = "account_login"  # nuevo
 # Stripe
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")  # nuevo
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")  # nuevo
+
+TESTING = "test" in sys.argv  # nuevo
+
+if DEBUG and not TESTING:  # nuevo
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda request: True}
+
+# Caché
+CACHES = {"default": env.dj_cache_url("CACHE_URL", default="locmem://")}  # nuevo
+
+if TESTING:  # nuevo
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
